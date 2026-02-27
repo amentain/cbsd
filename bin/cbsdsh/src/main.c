@@ -513,9 +513,13 @@ static void cix_parse_quoted_value_argv(char **argv, int nparam, int start_idx,
 		}
 		p++;
 	}
-	/* Only append next arg if it contains '"' (continuation of quoted value); else stop so
-	 * args like runasap=1 stay separate and are not merged into this value. */
-	while (in_quotes && idx + 1 < nparam && argv[idx + 1] && strchr(argv[idx + 1], '"')) {
+	/* Continue consuming args until we find the closing ".
+	 * We must NOT restrict to only args containing '"': a multi-word quoted value like
+	 * pkglist="pkg1 pkg2 pkg3" gets shell-split into tokens "pkglist=\"pkg1", "pkg2", "pkg3\""
+	 * where intermediate tokens (pkg2) contain no '"'. Stopping early causes only the
+	 * first package to be installed. The loop exits naturally when in_quotes becomes 0
+	 * after finding the closing '"', so subsequent args (e.g. runasap=1) are safe. */
+	while (in_quotes && idx + 1 < nparam && argv[idx + 1]) {
 		idx++;
 		len = strlen(buf) + 1 + strlen(argv[idx]) + 1;
 		if (len > cap) {
